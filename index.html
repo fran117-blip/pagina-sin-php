@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Mantenimiento de Flota</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <div id="sidebar-overlay" class="sidebar-overlay" onclick="app.toggleSidebar()"></div>
+
+    <div id="login-view">
+        <div class="login-card fade-in">
+            <div style="text-align: center; margin-bottom: 2rem;">
+                <img src="logo_sistema.png" alt="Logo Sistema" class="login-logo" onerror="this.src='https://via.placeholder.com/150x150/2563eb/ffffff?text=LOGO'">
+                <h2 style="font-weight: 700; font-size: 1.5rem; color: var(--text-main);">Gestión de Flota</h2>
+                <p class="text-muted">Ingreso de Personal</p>
+            </div>
+            
+            <form onsubmit="app.login(event)">
+                <label class="font-bold text-sm block mb-1 text-left">Correo Electrónico</label>
+                <input type="email" id="email" class="input-std" value="admin@test.com" required>
+                
+                <label class="font-bold text-sm block mt-4 mb-1 text-left">Contraseña</label>
+                <input type="password" id="password" class="input-std" value="1234" required>
+                
+                <button type="submit" class="btn btn-primary w-full" style="margin-top: 1.5rem;">Iniciar Sesión</button>
+
+                <button type="button" class="btn btn-outline w-full" style="margin-top: 10px;" onclick="app.checkFleetStatus()">
+                    <i class="ri-search-2-line"></i> Consultar Estado de Unidad
+                </button>
+            </form>
+            
+            <div style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #f1f5f9; font-size: 0.8rem; color: var(--text-muted); text-align: center;">
+                <p>Admin: admin@test.com / 1234</p>
+                <p>Operador: oper@test.com / 1234</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-layout" class="hidden">
+        <aside class="sidebar" id="sidebar">
+            <div class="brand">
+                <img src="logo_sistema.png" alt="Logo" onerror="this.style.display='none'">
+                <span>SISTEMA TALLER</span>
+            </div>
+            <nav id="nav-menu" class="flex-col gap-2"></nav>
+            <div class="nav-item" style="margin-top: auto; color: var(--danger);" onclick="app.logout()">
+                <i class="ri-logout-box-line"></i> <span>Cerrar Sesión</span>
+            </div>
+        </aside>
+
+        <div class="main-content">
+            <header class="topbar">
+                <div class="flex items-center">
+                    <span class="mobile-toggle" onclick="app.toggleSidebar()"><i class="ri-menu-line"></i></span>
+                    <div class="font-bold text-muted" id="page-title">Panel de Control</div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button class="btn-icon" onclick="app.toggleTheme()" title="Cambiar Tema"><i id="theme-icon" class="ri-moon-line"></i></button>
+                    
+                    <div class="flex items-center gap-3 pl-4" style="border-left: 1px solid var(--border);">
+                        <div style="text-align: right; display: none;" class="desktop-only-user-info">
+                            <div id="user-name" class="font-bold text-sm">Usuario</div>
+                            <div id="user-role" class="text-sm text-muted" style="text-transform: uppercase; font-size: 0.7rem;">ROL</div>
+                        </div>
+                        <div id="header-avatar" style="width:35px; height:35px; background:var(--primary); border-radius:50%; color:white; display:flex; align-items:center; justify-content:center; font-weight:bold;">U</div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="view-container">
+                
+                <div id="view-admin-dashboard" class="hidden fade-in">
+                    <div class="flex justify-between items-center mb-6">
+                        <h1 class="font-bold" style="font-size: 1.5rem;">Resumen General</h1>
+                        <button class="btn btn-primary" onclick="app.openAssignModal()"><i class="ri-add-line"></i> Asignar Servicio</button>
+                    </div>
+
+                    <div id="dashboard-alerts-container"></div>
+
+                    <div class="kpi-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+                        <div class="card" style="border-left: 4px solid var(--primary); margin:0;">
+                            <div class="text-muted text-sm font-bold uppercase">Total Servicios</div>
+                            <div class="font-bold" style="font-size: 2rem;" id="kpi-total">0</div>
+                        </div>
+                        <div class="card" style="border-left: 4px solid var(--warning); margin:0;">
+                            <div class="text-muted text-sm font-bold uppercase">En Taller</div>
+                            <div class="font-bold" style="font-size: 2rem;" id="kpi-pending">0</div>
+                        </div>
+                        <div class="card" style="border-left: 4px solid var(--success); margin:0;">
+                            <div class="text-muted text-sm font-bold uppercase">Completados</div>
+                            <div class="font-bold" style="font-size: 2rem;" id="kpi-completed">0</div>
+                        </div>
+                    </div>
+                    
+                    <div class="dashboard-grid">
+                        <div class="card" style="margin:0;">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="font-bold">Actividad Reciente</h3>
+                                <button class="btn btn-outline btn-sm" onclick="app.switchView('admin-reports', document.querySelectorAll('.nav-item')[2])">Ver Todo <i class="ri-arrow-right-s-line"></i></button>
+                            </div>
+                            <div class="table-responsive">
+                                <table id="admin-table">
+                                    <thead><tr><th>Unidad</th><th>Sistema</th><th>Prioridad</th><th>Estado</th></tr></thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <div class="card" style="margin:0; display:flex; flex-direction:column; align-items:center;">
+                            <h3 class="font-bold mb-4 w-full text-left">Frecuencia de Servicios</h3>
+                            <div style="height: 250px; width: 100%; position: relative;">
+                                <canvas id="servicesChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="view-admin-assignments" class="hidden fade-in">
+                    <div class="flex justify-between items-center mb-6">
+                        <h1 class="font-bold" style="font-size: 1.5rem;">Monitor Activo</h1>
+                        <button class="btn btn-primary" onclick="app.openAssignModal()"><i class="ri-add-line"></i> Asignar</button>
+                    </div>
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table id="assignments-table">
+                                <thead>
+                                    <tr>
+                                        <th>Asignado A</th>
+                                        <th>Unidad</th>
+                                        <th>Servicio</th>
+                                        <th>Instrucción</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <div id="no-assignments" class="hidden" style="text-align: center; padding: 3rem; color: var(--text-muted);">
+                            <i class="ri-checkbox-circle-line" style="font-size: 3rem; opacity: 0.3;"></i>
+                            <p class="mt-2">No hay unidades en servicio activo.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="view-admin-reports" class="hidden fade-in">
+                    <div class="flex justify-between items-center mb-6">
+                        <h1 class="font-bold" style="font-size: 1.5rem;">Historial de Servicios</h1>
+                        <button class="btn btn-success" onclick="app.exportToCSV()"><i class="ri-file-excel-2-line"></i> Exportar Excel</button>
+                    </div>
+                    <div class="card">
+                        <div class="mb-4 flex gap-4" style="flex-wrap: wrap;">
+                            <input type="text" id="search-input" class="input-std" placeholder="🔍 Buscar..." onkeyup="app.filterReports()" style="margin:0; min-width: 200px; flex: 1;">
+                            <select id="filter-status" class="input-std" onchange="app.filterReports()" style="margin:0; width:auto;">
+                                <option value="all">Todos</option>
+                                <option value="completed">Completados</option>
+                                <option value="pending">En Taller</option>
+                            </select>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="full-reports-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Fecha</th>
+                                        <th>Unidad</th>
+                                        <th>Detalle Trabajo</th>
+                                        <th>Horario</th>
+                                        <th>Duración</th>
+                                        <th>Mecánico</th>
+                                        <th>Estado</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="view-admin-personnel" class="hidden fade-in">
+                    <div class="flex justify-between items-center mb-6">
+                        <h1 class="font-bold" style="font-size: 1.5rem;">Personal</h1>
+                        <button class="btn btn-primary" onclick="app.openModal('modal-add-personnel')"><i class="ri-user-add-line"></i> Nuevo Usuario</button>
+                    </div>
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table id="personnel-table">
+                                <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Acciones</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="view-operator-tasks" class="hidden fade-in">
+                    <div class="flex justify-between items-center mb-6">
+                        <div>
+                            <h1 class="font-bold" style="font-size: 1.5rem;">Mis Órdenes de Trabajo</h1>
+                            <p class="text-muted">Prioriza las unidades marcadas como "Alta".</p>
+                        </div>
+                    </div>
+                    <div id="operator-tasks-list" class="flex-col gap-4"></div>
+                    <div id="op-empty-state" class="hidden" style="text-align: center; padding: 4rem; color: var(--text-muted);">
+                        <i class="ri-truck-line" style="font-size: 4rem; opacity: 0.2;"></i>
+                        <h3 class="mt-2">¡Todo listo por hoy!</h3>
+                        <p>No tienes unidades asignadas pendientes.</p>
+                    </div>
+                </div>
+
+                <div id="view-operator-history" class="hidden fade-in">
+                    <h1 class="font-bold mb-6" style="font-size: 1.5rem;">Mi Historial de Servicios</h1>
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table id="operator-history-table">
+                                <thead><tr><th>Fecha</th><th>Unidad</th><th>Trabajo Realizado</th><th>Acción</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="view-documento" class="hidden fade-in">
+                    <div class="hidden-print mb-6 flex justify-between">
+                        <button class="btn btn-outline" onclick="app.backToDash()"><i class="ri-arrow-left-line"></i> Volver</button>
+                        <button class="btn btn-primary" onclick="window.print()"><i class="ri-printer-line"></i> Imprimir</button>
+                    </div>
+                    <div class="paper-sheet card">
+                        <div class="flex justify-between items-end mb-6" style="border-bottom: 2px solid var(--primary); padding-bottom: 20px;">
+                            <div>
+                                <img src="logo_sistema.png" alt="Logo" style="height: 50px; margin-bottom: 10px;" onerror="this.style.display='none'">
+                                <h1 style="color: var(--primary); font-size: 1.5rem; font-weight: 800;">ORDEN DE SERVICIO</h1>
+                                <p class="text-muted">Sistema de Gestión de Flota</p>
+                            </div>
+                            <div class="font-bold text-muted" style="font-size: 1.2rem;">Folio #<span id="doc-id"></span></div>
+                        </div>
+                        
+                        <div style="background: #f1f5f9; padding: 1rem; border-radius: 8px; margin-bottom: 20px;">
+                            <h3 style="font-size: 0.9rem; font-weight: 800; color: var(--primary); margin-bottom: 10px; text-transform: uppercase;">Datos de la Unidad</h3>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                                <div><label class="text-muted text-sm font-bold">UNIDAD</label><div id="doc-maq" class="font-bold">...</div></div>
+                                <div><label class="text-muted text-sm font-bold">MARCA/MODELO</label><div id="doc-unit-type" class="font-bold">...</div></div>
+                                <div><label class="text-muted text-sm font-bold">AÑO</label><div id="doc-year" class="font-bold">...</div></div>
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px;">
+                            <div><label class="text-muted text-sm font-bold">FECHA SERVICIO</label><div id="doc-fecha">...</div></div>
+                            <div><label class="text-muted text-sm font-bold">MECÁNICO RESPONSABLE</label><div id="doc-resp">...</div></div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 20px;">
+                             <div><label class="text-muted text-sm font-bold">TIPO SERVICIO</label><div id="doc-service-type">...</div></div>
+                             <div><label class="text-muted text-sm font-bold">SISTEMA</label><div id="doc-system">...</div></div>
+                             <div><label class="text-muted text-sm font-bold">PRÓX. SERVICIO</label><div id="doc-next-service" class="font-bold text-primary">N/A</div></div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; background: #f8fafc; padding: 15px; border-radius: 8px;">
+                             <div><label class="text-muted text-sm font-bold">HORARIO EJECUCIÓN</label><div id="doc-time-range" class="font-bold">...</div></div>
+                             <div><label class="text-muted text-sm font-bold">TIEMPO TOTAL</label><div id="doc-duration" class="font-bold">...</div></div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="text-muted text-sm font-bold">DETALLE DEL TRABAJO / REFACCIONES</label>
+                            <div id="doc-desc" style="background: var(--bg-body); padding: 1rem; border-radius: 8px; min-height: 50px;">...</div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="text-muted text-sm font-bold">EVIDENCIA FOTOGRÁFICA</label>
+                            <div id="doc-image-container" style="text-align: center; margin-top: 10px;"></div>
+                        </div>
+                        
+                        <div style="margin-top: 4rem; border-top: 1px solid var(--border); padding-top: 1rem; display: flex; justify-content: space-between;">
+                            <span>Firma Mecánico</span><span>Firma Jefe de Taller</span>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <div id="modal-assign" class="modal-overlay">
+        <div class="modal-content">
+            <h2 class="font-bold mb-4">Nueva Orden de Servicio</h2>
+            <form onsubmit="app.submitAssign(event)">
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0.5rem;">
+                    <div>
+                        <label class="font-bold text-sm text-muted">Marca</label>
+                        <select id="assign-brand" class="input-std" required onchange="app.onBrandChange('assign')"></select>
+                    </div>
+                    <div>
+                        <label class="font-bold text-sm text-muted">Modelo</label>
+                        <select id="assign-model" class="input-std" required disabled onchange="app.onModelChange('assign')">
+                            <option value="">-- Seleccionar --</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                    <div>
+                        <label class="font-bold text-sm text-muted">Año</label>
+                        <select id="assign-year" class="input-std" required disabled>
+                            <option value="">-- Seleccionar --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="font-bold text-sm text-muted">N° Económico</label>
+                        <select id="assign-truck-id" class="input-std" required disabled>
+                            <option value="">-- Primero elige Marca --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <hr style="margin: 1.5rem 0; border: 0; border-top: 1px solid var(--border);">
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div>
+                        <label class="font-bold text-sm text-muted">Tipo Servicio</label>
+                        <select id="assign-service-type" class="input-std" required>
+                            <option value="Preventivo">Preventivo</option>
+                            <option value="Correctivo">Correctivo</option>
+                            <option value="Predictivo">Predictivo</option>
+                            <option value="Auxilio Vial">Auxilio Vial</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="font-bold text-sm text-muted">Prioridad</label>
+                        <select id="assign-prio" class="input-std" required>
+                            <option value="Alta">🔴 Alta</option>
+                            <option value="Media">🟠 Media</option>
+                            <option value="Baja">🟢 Baja</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr; gap: 1rem; margin-top: 1rem;">
+                    <div>
+                        <label class="font-bold text-sm text-muted">Sistema Afectado</label>
+                        <select id="assign-system" class="input-std" required>
+                            <option>Motor</option>
+                            <option>Transmisión</option>
+                            <option>Frenos</option>
+                            <option>Suspensión</option>
+                            <option>Eléctrico/Luces</option>
+                            <option>Neumáticos</option>
+                            <option>Carrocería</option>
+                            <option>Sistema de Aire</option>
+                        </select>
+                    </div>
+                </div>
+
+                <label class="font-bold text-sm text-muted block mt-4">Asignar a Mecánico</label>
+                <select id="assign-oper" class="input-std"></select>
+                
+                <label class="font-bold text-sm text-muted block mt-4">Instrucciones / Falla Reportada</label>
+                <textarea id="assign-desc" class="input-std" rows="2" placeholder="Ej: Ruido extraño al frenar..." required></textarea>
+                
+                <div class="flex gap-4 mt-6">
+                    <button type="button" class="btn btn-outline w-full" onclick="app.closeModals()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary w-full">Generar Orden</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-report" class="modal-overlay">
+        <div class="modal-content">
+            <h2 class="font-bold mb-2" id="modal-rep-title">Reporte de Servicio</h2>
+            <form onsubmit="app.submitReport(event)">
+                
+                <div id="div-machine-select" class="hidden mb-4 p-4 bg-gray-50 rounded border border-gray-200">
+                    <select id="rep-brand" class="hidden"></select>
+                    <select id="rep-model" class="hidden"></select>
+                    <select id="rep-year" class="hidden"></select>
+                    <select id="rep-truck-id" class="hidden"></select> <select id="rep-system" class="hidden"></select>
+                    <select id="rep-prio-select" class="hidden"></select>
+                </div>
+
+                <div class="mb-4">
+                    <label class="font-bold text-sm text-muted">Fecha Ejecución</label>
+                    <input type="date" id="rep-date" class="input-std" required>
+                </div>
+                
+                <div class="flex gap-4 mb-4">
+                    <div class="w-full">
+                        <label class="font-bold text-sm text-muted">Hora Inicio</label>
+                        <input type="time" id="rep-start-time" class="input-std" required>
+                    </div>
+                    <div class="w-full">
+                        <label class="font-bold text-sm text-muted">Hora Fin</label>
+                        <input type="time" id="rep-end-time" class="input-std" required>
+                    </div>
+                </div>
+
+                <label class="font-bold text-sm text-muted">Confirmar Tipo de Servicio</label>
+                <select id="rep-type" class="input-std" required onchange="app.toggleNextServiceField()">
+                    <option value="Preventivo">Preventivo (Km/Horas)</option>
+                    <option value="Correctivo">Correctivo (Falla)</option>
+                    <option value="Auxilio Vial">Auxilio Vial</option>
+                </select>
+
+                <div id="div-next-service" class="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded" style="display:none;">
+                    <label class="font-bold text-sm text-yellow-800">📅 Agendar Próximo Mantenimiento</label>
+                    <input type="date" id="rep-next-date" class="input-std" style="border-color: #fcd34d;">
+                </div>
+
+                <label class="font-bold text-sm text-muted mt-4 block">Descripción del Trabajo Realizado</label>
+                <textarea id="rep-desc" class="input-std" rows="3" required placeholder="Detalles del mantenimiento, piezas cambiadas, etc..."></textarea>
+                
+                <label class="font-bold text-sm text-muted mt-4 block">Evidencia Fotográfica (Máx 4 fotos)</label>
+                <div class="file-upload-wrapper" onclick="document.getElementById('rep-file').click()">
+                    <i class="ri-camera-fill" style="font-size: 1.5rem; color: var(--primary);"></i>
+                    <div style="font-size: 0.8rem;">Clic para subir fotos (Múltiples)</div>
+                    <input type="file" id="rep-file" accept="image/*" multiple class="hidden" onchange="app.handleFilePreview(this)">
+                </div>
+                <div id="file-preview-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px;"></div>
+
+                <div class="flex gap-4 mt-6">
+                    <button type="button" class="btn btn-outline w-full" onclick="app.closeModals()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary w-full">Finalizar Orden</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-add-personnel" class="modal-overlay">
+        <div class="modal-content">
+            <h2 class="font-bold mb-4">Nuevo Usuario</h2>
+            <form onsubmit="app.submitAddPersonnel(event)">
+                <input type="text" id="new-p-name" class="input-std" placeholder="Nombre Completo" required>
+                <input type="email" id="new-p-email" class="input-std" placeholder="Correo Electrónico" required style="margin-top: 10px;">
+                <select id="new-p-role" class="input-std" style="margin-top: 10px;">
+                    <option value="Operador">Mecánico / Operador</option>
+                    <option value="Administrador">Jefe de Taller / Admin</option>
+                </select>
+                <div class="flex gap-4 mt-6">
+                    <button type="button" class="btn btn-outline w-full" onclick="app.closeModals()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary w-full">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="main.js"></script>
+
+</body>
+</html>
